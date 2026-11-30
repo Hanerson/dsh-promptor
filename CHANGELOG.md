@@ -1,0 +1,28 @@
+# Changelog
+
+All notable changes to this plugin are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## 0.1.0 — 2026-12-01
+
+First working release, installed into the `web` profile.
+
+### Added
+
+- **Composer button** (`conversation.input.left`): rewrites the current draft into a precise prompt. Disabled on an empty draft, while a message is sending, and beyond the configured draft limit.
+- **Review panel** (`conversation.input.dock`): editable rewritten prompt, per-change before → after with reasons, terminology upgrades, open questions, and the section breakdown with kept/rewritten/added provenance. Nothing is applied until adopted; adopting is one undo away.
+- **Styles**: balanced, shorter, more specific, structured — selectable per rewrite and as the starting default.
+- **Settings page** (`settings.section`): provider, model, output limit, timeout, draft limit, temperature, starting style, reasoning effort, output language, and free-form house rules. Values live in the plugin row's `Config` and are written through the standard settings path into the profile patch.
+- **Structured rewrite contract**: the model returns sections, changes, terms, and questions as JSON; the final prompt is assembled from the sections, so the "what changed" account and the prompt can never drift apart.
+- **Anti-invention rules**: missing facts become `{{placeholders}}` plus at most two questions instead of invented requirements.
+- **Host service**: `ctx.get('promptor').refine({ draft, mode, context })` for other Host plugins.
+- **Client service**: `ctx.get('promptor')` with `rewrite`, `open`, `close`, `getSnapshot`, `subscribe` for other Web plugins.
+- Locale dictionaries (en, zh), plugin icon, and the detail document on the plugin page.
+
+### Known limitations
+
+- Web profile only: the browser half talks to `POST /promptor/refine`, and Desktop (file://) has no Web server.
+- Adopting rewrites the whole draft through the composer text API, which drops inline `@` reference chips.
+- Nothing about a rewrite is written to the Session log, so rewrites cannot be replayed.
+- Latency is dominated by rewritten-prompt length: about 5 s for a short draft, about 10 s for a long structured one.

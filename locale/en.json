@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Promptor",
+    "description": "Rewrites the composer draft into a precise prompt and shows every change before you adopt it.",
+    "detail": "docs/DETAIL.md"
+  }
+}

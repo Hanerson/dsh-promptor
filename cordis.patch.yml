@@ -1,0 +1,8 @@
+- insert:
+    - id: promptor
+      name: '@local/dsh-promptor'
+      config:
+        maxTokens: 3000
+        timeoutMs: 45000
+        maxDraftChars: 8000
+        temperature: 0.2
