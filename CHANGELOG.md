@@ -4,9 +4,29 @@ All notable changes to this plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 0.1.0 — 2026-12-01
+## 1.0.0 — 2026-12-01
 
-First working release, installed into the `web` profile.
+First public release. The feature set below is the same one that shipped as
+0.1.0 into a local profile; 1.0.0 adds the project scaffolding a public release
+needs and a check that runs in CI.
+
+### Added
+
+- `LICENSE` (MIT), `CONTRIBUTING.md`, `.editorconfig`, and a full README with
+  install, usage, configuration, architecture, and limitations.
+- GitHub Actions CI: syntax checks for both halves plus `scripts/check.mjs`
+  (`pnpm check`), which validates the manifest and exports, that every `Config`
+  field is volatile, that the bundle patch matches the schema field names, the
+  locale metadata and detail document, and the client bundle's id, slots, and
+  `remote.settings` dependency.
+- Package metadata: license, author, repository, homepage, bugs, keywords,
+  engines, and a `check` script.
+
+### Changed
+
+- Version `0.1.0` → `1.0.0` to mark the first supported release.
+
+## 0.1.0 — 2026-12-01
 
 ### Added
 

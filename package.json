@@ -1,9 +1,33 @@
 {
   "name": "@local/dsh-promptor",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Rewrite a composer draft into a precise prompt and review every change before accepting it",
+  "description": "Rewrite the composer draft into a precise prompt and review every change before you accept it — a DeepSeek Harness plugin.",
+  "license": "MIT",
+  "author": "Hanerson",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "prompt-engineering",
+    "llm",
+    "composer"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Hanerson/dsh-promptor.git"
+  },
+  "homepage": "https://github.com/Hanerson/dsh-promptor#readme",
+  "bugs": {
+    "url": "https://github.com/Hanerson/dsh-promptor/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "check": "node scripts/check.mjs"
+  },
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -17,7 +41,8 @@
     "locale/*.json",
     "docs",
     "icon.svg",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "dsh": {
     "bundle": {
@@ -33,5 +58,8 @@
   },
   "dependencies": {
     "@deepseek-ai/schemastery": "3.19.0"
+  },
+  "devDependencies": {
+    "yaml": "^2.9.1"
   }
 }
