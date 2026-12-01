@@ -35,6 +35,16 @@ Nothing is applied automatically: the draft stays untouched until you press **Ad
 
 Requirements: DeepSeek Harness with the Web GUI (tested on `0.2.2-rc.2`), a configured model route, Node.js 20+.
 
+### With an agent
+
+Paste this into any agent session running in the Web GUI:
+
+> 参考 https://github.com/Hanerson/dsh-promptor/install-instruction.md 进行安装
+
+The agent confirms the install directory and the target profile with you, installs the bundle, and reports which verification layers passed. [install-instruction.md](install-instruction.md) is the manual it follows: environment check, source checkout, dependency install, the three install routes, and a troubleshooting table.
+
+### Manually
+
 ```sh
 pnpm install                       # the host half imports @deepseek-ai/schemastery
 ```
@@ -136,3 +146,5 @@ Section-by-section adoption, an agent-facing `prompt_optimize` tool, and a Deskt
 Promptor 是 DeepSeek Harness 的提示词优化插件：点输入框旁的 ✨，草稿会改写成结构完整的提示词，并在上方展开复核卡片（可编辑的优化稿、逐条改动+理由、术语建议、待补充问题）。不点"采用"绝不改动草稿，采用了可一键撤销。
 
 配置在「设置 → 提示词优化」：模型路由、输出上限、超时、草稿上限、温度、风格、推理强度、输出语言、附加要求、上下文轮数与长度。仅支持 Web 界面；采用时会整段替换草稿（`@` 引用芯片会丢）。
+
+安装：向任意 agent 发送「参考 https://github.com/Hanerson/dsh-promptor/install-instruction.md 进行安装」，它会先和你确认安装目录与目标 profile 再动手；也可以手动 `pnpm install` 后在 **设置 → 插件 → 添加插件** 中填入本目录。
