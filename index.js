@@ -63,6 +63,12 @@ export const Config = z.object({
   extraInstructions: z.string().default('').description(
     'Your own house rules appended to the rewrite instructions, e.g. "always include a test plan".',
   ).volatile(),
+  contextTurns: z.number().min(0).max(10).default(2).description(
+    'Recent conversation turns sent with the draft as context. 0 turns the context off.',
+  ).volatile(),
+  contextMaxChars: z.number().min(0).max(8000).default(4000).description(
+    'Character budget for the context block; the tail is kept.',
+  ).volatile(),
 })
 
 /** Route paths are a fixed contract with the browser half. */
@@ -84,6 +90,50 @@ const DEFAULTS = {
   maxDraftChars: 8000,
   /** Sampling temperature for the rewrite. */
   temperature: 0.2,
+  /** Recent conversation turns supplied as context; 0 disables it. */
+  contextTurns: 2,
+  /** Character budget for the context block. */
+  contextMaxChars: 4000,
+}
+
+/**
+ * Normalize the caller's context into a bounded transcript.
+ *
+ * Accepts the structured form the composer sends (`[{ role, text }]`, newest
+ * last) or a plain string from a third-party caller. Keeps the last
+ * `turns` user turns and then clips to `maxChars` from the tail, so the most
+ * recent exchange always survives the budget.
+ *
+ * @param input - structured transcript or free-form text.
+ * @param turns - user turns to keep; 0 or less disables the context block.
+ * @param maxChars - character budget; 0 or less disables the context block.
+ * @returns the formatted block and the number of user turns it keeps.
+ */
+function normalizeContext(input, turns, maxChars) {
+  if (turns <= 0 || maxChars <= 0) return { text: '', turns: 0 }
+  const messages = []
+  if (typeof input === 'string') {
+    const text = input.trim()
+    if (text !== '') messages.push({ role: 'user', text: text.slice(0, 8000) })
+  } else if (Array.isArray(input)) {
+    for (const item of input.slice(-24)) {
+      if (item === null || typeof item !== 'object') continue
+      const text = typeof item.text === 'string' ? item.text.trim() : ''
+      if (text === '') continue
+      messages.push({ role: item.role === 'assistant' ? 'assistant' : 'user', text: text.slice(0, 8000) })
+    }
+  }
+  if (messages.length === 0) return { text: '', turns: 0 }
+
+  const userIndexes = messages.flatMap((message, index) => (message.role === 'user' ? [index] : []))
+  const start = userIndexes.length > turns ? userIndexes[userIndexes.length - turns] : 0
+  const kept = messages.slice(start)
+  const keptTurns = kept.filter(message => message.role === 'user').length
+  let text = kept
+    .map(message => `${message.role === 'user' ? 'User' : 'Assistant'}: ${message.text}`)
+    .join('\n\n')
+  if (text.length > maxChars) text = `…${text.slice(text.length - maxChars)}`
+  return { text, turns: keptTurns }
 }
 
 /** Reasoning effort ids a provider may accept; `''` keeps the provider default. */
@@ -171,6 +221,8 @@ export function apply(ctx, config) {
       reasoningEffort: typeof effort === 'string' && REASONING_EFFORTS.has(effort) ? effort : '',
       outputLanguage: language === 'zh' || language === 'en' ? language : 'auto',
       extraInstructions: typeof extra === 'string' ? extra.trim().slice(0, 2000) : '',
+      contextTurns: nonNegativeInteger(field('contextTurns'), DEFAULTS.contextTurns),
+      contextMaxChars: nonNegativeInteger(field('contextMaxChars'), DEFAULTS.contextMaxChars),
     }
   }
 
@@ -187,6 +239,8 @@ export function apply(ctx, config) {
       mode: current.defaultMode,
       reasoningEffort: current.reasoningEffort,
       outputLanguage: current.outputLanguage,
+      contextTurns: current.contextTurns,
+      contextMaxChars: current.contextMaxChars,
       modes: Object.keys(MODE_HINTS),
     }
   }
@@ -205,7 +259,7 @@ export function apply(ctx, config) {
       throw promptorError('draft-too-long', `The draft is ${draft.length} characters; the limit is ${current.maxDraftChars}.`)
     }
     const mode = typeof request?.mode === 'string' && Object.hasOwn(MODE_HINTS, request.mode) ? request.mode : current.defaultMode
-    const context = typeof request?.context === 'string' ? request.context.trim().slice(0, 6000) : ''
+    const context = normalizeContext(request?.context, current.contextTurns, current.contextMaxChars)
     const route = resolveRoute(ctx, current)
     const llm = ctx.get('llm')
     if (llm === undefined) throw promptorError('no-llm', 'The model service is not available in this profile.')
@@ -225,7 +279,7 @@ export function apply(ctx, config) {
       const call = await llm.prepareCall(prepared, lifetime.signal)
       const messages = [{
         role: 'user',
-        content: [{ type: 'text', text: userContent(draft, context, mode, current.outputLanguage) }],
+        content: [{ type: 'text', text: userContent(draft, context.text, mode, current.outputLanguage) }],
       }]
       let text = ''
       let finish
@@ -254,6 +308,8 @@ export function apply(ctx, config) {
           mode,
           ms: Date.now() - startedAt,
           degraded: parsed === undefined,
+          contextTurns: context.turns,
+          contextChars: context.text.length,
         },
       }
     } finally {
@@ -447,6 +503,10 @@ function kindOf(value) {
 
 function positiveInteger(value, fallback) {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback
+}
+
+function nonNegativeInteger(value, fallback) {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.floor(value) : fallback
 }
 
 function promptorError(code, message) {

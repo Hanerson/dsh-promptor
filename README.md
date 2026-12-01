@@ -32,6 +32,7 @@ Most "my prompt is bad" problems are missing structure, not missing effort. You 
 - **Nothing is auto-applied.** The draft is untouched until you press Adopt.
 - **Every change is quoted.** "Improved clarity" is not a change; the model must show the before and after text.
 - **Nothing is invented.** Missing facts become `{{placeholders}}` plus at most two questions — never fabricated file paths, numbers, or requirements.
+- **It knows where you are.** The rewrite receives the last couple of turns of the current Session, so "keep going from there" drafts name the right files, functions, and constraints.
 - **The prompt and the explanation cannot drift apart.** The model returns the prompt as sections; the plugin assembles the final text from those same sections.
 
 ## Install
@@ -95,6 +96,8 @@ Everything is edited in **Settings → Promptor** (a full settings page) and sto
 | `reasoningEffort` | `low` | Provider reasoning effort: empty (provider default), `off`, `low`, `high`, `max`. Lower is cheaper. |
 | `outputLanguage` | `auto` | Force the rewritten prompt language: `auto` (follow the draft), `zh`, `en`. |
 | `extraInstructions` | empty | Your house rules, appended to the rewrite instructions. They may narrow the style but cannot override the JSON contract or the anti-invention rules. |
+| `contextTurns` | `2` | Recent conversation turns sent with the draft as context (0–10); `0` turns context off. |
+| `contextMaxChars` | `4000` | Character budget for that context block; the newest text is kept when it overflows. |
 
 ## How it works
 
@@ -106,7 +109,7 @@ composer draft ──▶ [client.js] ──POST /promptor/refine──▶ [index
         review card ◀───┴──────── { sections, changes, terms, questions }
 ```
 
-- **Client half** (`client.js`, plain browser module, no build step) registers a button into `conversation.input.left`, a review card into `conversation.input.dock`, and a settings page into `settings.section`. It reads and writes the draft through the slot props the composer already provides (`useInput`, `inputActions`).
+- **Client half** (`client.js`, plain browser module, no build step) registers a button into `conversation.input.left`, a review card into `conversation.input.dock`, and a settings page into `settings.section`. It reads and writes the draft through the slot props the composer already provides (`useInput`, `inputActions`), and reads recent turns through `useChat` / `ChatTurnNavigationIndex` to build the context block.
 - **Host half** (`index.js`) exposes `POST /promptor/refine` on the Web server, calls the model through `ctx.llm.prepareCall()` → `stream()`, and normalizes the reply. Nothing about a rewrite is written to the Session log — it is a side computation over text you have not sent yet.
 - **Structured contract**: the model returns `sections`, `changes`, `terms`, and `questions`. The final prompt is assembled by joining the sections, so the explanation and the prompt are always the same data.
 
@@ -153,7 +156,6 @@ Manual verification needs a running Web GUI: install the bundle, refresh, then e
 
 ## Roadmap
 
-- Use the last one or two conversation turns as rewrite context (`context` is already part of the host API).
 - Adopt selected sections instead of the whole prompt.
 - An agent-facing `prompt_optimize` tool over the same host operation.
 - A Desktop transport.

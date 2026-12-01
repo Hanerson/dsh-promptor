@@ -66,8 +66,8 @@ assert.equal(typeof host.apply, 'function', 'the host half exports apply')
 assert.ok(host.Config !== undefined, 'the host half exports a Config schema')
 const defaults = host.Config({})
 const expectedFields = [
-  'defaultMode', 'extraInstructions', 'maxDraftChars', 'maxTokens', 'model',
-  'outputLanguage', 'provider', 'reasoningEffort', 'temperature', 'timeoutMs',
+  'contextMaxChars', 'contextTurns', 'defaultMode', 'extraInstructions', 'maxDraftChars',
+  'maxTokens', 'model', 'outputLanguage', 'provider', 'reasoningEffort', 'temperature', 'timeoutMs',
 ]
 assert.deepEqual(Object.keys(defaults).sort(), expectedFields.slice().sort(), 'Config defaults lost or gained a field')
 ok('host exports name/inject/Config/apply')

@@ -71,6 +71,11 @@ window.__ModuleLoader__.load({
       'settings.reasoningHint': 'Lower is faster. Provider default keeps the model’s own balance.',
       'settings.language': 'Output language',
       'settings.languageHint': 'Auto follows the draft.',
+      'settings.contextTurns': 'Context turns',
+      'settings.contextTurnsHint': 'Recent conversation turns sent with the draft. 0 turns context off.',
+      'settings.contextChars': 'Context budget',
+      'settings.contextCharsHint': 'Character budget for that context; the newest text is kept.',
+      'panel.context': '{turns} turns of context',
       'settings.extra': 'House rules',
       'settings.extraHint': 'Appended to the rewrite instructions. They narrow the rewrite but cannot break the output format.',
       'settings.extraPlaceholder': 'e.g. always end with an acceptance checklist',
@@ -157,6 +162,11 @@ window.__ModuleLoader__.load({
       'settings.reasoningHint': '越低越快；「供应商默认」沿用模型自身的平衡点。',
       'settings.language': '输出语言',
       'settings.languageHint': '自动=跟随草稿语言。',
+      'settings.contextTurns': '上下文轮数',
+      'settings.contextTurnsHint': '随草稿一起发送的最近对话轮数；0 表示不带上下文。',
+      'settings.contextChars': '上下文字数',
+      'settings.contextCharsHint': '上下文块的字符预算，超出时保留最新内容。',
+      'panel.context': '{turns} 轮上下文',
       'settings.extra': '附加要求',
       'settings.extraHint': '追加到改写指令末尾，用来收窄风格（比如"最后附验收清单"），但不能改变输出格式。',
       'settings.extraPlaceholder': '例如：最后总是附一个验收清单',
@@ -331,6 +341,51 @@ window.__ModuleLoader__.load({
       return configRequest
     }
 
+    /* --------------------------------------------------------------- context */
+
+    /** How many recent turns the browser forwards; the Host applies the real budget. */
+    const CONTEXT_TURN_LIMIT = 6
+    const EMPTY_TURNS = []
+
+    /**
+     * Turn the Chat navigation index into a bounded transcript of the recent
+     * exchange. The index is the only public read of turn previews, and its
+     * prompt/response previews are already bounded text.
+     * @param items - `ChatTurnNavigationIndex.items()` output.
+     * @param limit - newest turns to keep.
+     * @returns `[{ role, text }]` messages, oldest first.
+     */
+    function contextMessages(items, limit) {
+      if (!Array.isArray(items)) return []
+      const messages = []
+      for (const item of items.slice(-limit)) {
+        if (item === null || typeof item !== 'object') continue
+        const prompt = typeof item.prompt === 'string' ? item.prompt.trim() : ''
+        const response = typeof item.response === 'string' ? item.response.trim() : ''
+        if (prompt !== '') messages.push({ role: 'user', text: prompt.slice(0, 2000) })
+        if (response !== '') messages.push({ role: 'assistant', text: response.slice(0, 2000) })
+      }
+      return messages
+    }
+
+    /**
+     * Subscribe to the current Session's turn previews and project them into
+     * context messages. A session without turns yields an empty transcript.
+     * @param props - slot props carrying `useChat`.
+     * @returns recent `{ role, text }` messages.
+     */
+    function useContextMessages(props) {
+      const useChat = props.useChat
+      const items = typeof useChat === 'function'
+        ? useChat((snapshot) => {
+          const navigation = snapshot === null || snapshot === undefined ? undefined : snapshot.navigation
+          if (navigation === undefined || typeof navigation.items !== 'function') return EMPTY_TURNS
+          return navigation.items()
+        })
+        : EMPTY_TURNS
+      return contextMessages(items, CONTEXT_TURN_LIMIT)
+    }
+
     /* ------------------------------------------------------------------- icons */
 
     function SparkleIcon(props) {
@@ -406,6 +461,7 @@ window.__ModuleLoader__.load({
       const t = typeof props.t === 'function' ? props.t : key => key
       const draft = props.useInput(state => state.draft)
       const phase = props.useInput(state => state.phase)
+      const context = useContextMessages(props)
       const snapshot = useSnapshot(store)
       const busy = snapshot.status === 'loading'
       const empty = draft.trim() === ''
@@ -429,7 +485,7 @@ window.__ModuleLoader__.load({
           return
         }
         if (disabled) return
-        void rewrite(store, { draft, mode: snapshot.mode })
+        void rewrite(store, { draft, mode: snapshot.mode, context })
       }
 
       return h('button', {
@@ -540,6 +596,7 @@ window.__ModuleLoader__.load({
       const snapshot = useSnapshot(store)
       const draft = props.useInput(state => state.draft)
       const phase = props.useInput(state => state.phase)
+      const context = useContextMessages(props)
       const inputActions = props.inputActions
       const review = snapshot.review
       const [edited, setEdited] = useState('')
@@ -624,7 +681,10 @@ window.__ModuleLoader__.load({
         h('span', { style: { fontWeight: 600, fontSize: 12.5, color: COLORS.primary } }, t('panel.title')),
         review !== undefined && review !== null && review.meta !== undefined
           ? h('span', { style: { color: COLORS.secondary, fontSize: 11 } },
-            `${review.meta.model} · ${review.meta.ms} ms`)
+            `${review.meta.model} · ${review.meta.ms} ms`
+            + (typeof review.meta.contextTurns === 'number' && review.meta.contextTurns > 0
+              ? ` · ${t('panel.context', { turns: review.meta.contextTurns })}`
+              : ''))
           : null),
       h('button', {
         type: 'button', title: t('panel.close'), 'aria-label': t('panel.close'),
@@ -645,7 +705,7 @@ window.__ModuleLoader__.load({
         body.push(h('div', { style: { display: 'flex', gap: 6 } },
           h('button', {
             type: 'button',
-            onClick: () => void rewrite(store, { draft: snapshot.baseDraft, mode: snapshot.mode }),
+            onClick: () => void rewrite(store, { draft: snapshot.baseDraft, mode: snapshot.mode, context }),
             style: buttonStyle(true),
           }, t('panel.retry')),
           h('button', { type: 'button', onClick: close, style: buttonStyle(false) }, t('panel.close'))))
@@ -730,7 +790,7 @@ window.__ModuleLoader__.load({
         h('button', {
           type: 'button',
           disabled: phase !== 'plain',
-          onClick: () => void rewrite(store, { draft, mode: snapshot.mode }),
+          onClick: () => void rewrite(store, { draft, mode: snapshot.mode, context }),
           style: { ...buttonStyle(false), opacity: phase === 'plain' ? 1 : 0.5 },
         }, t('panel.regenerate')),
         h('select', {
@@ -778,6 +838,8 @@ window.__ModuleLoader__.load({
       reasoningEffort: 'low',
       outputLanguage: 'auto',
       extraInstructions: '',
+      contextTurns: 2,
+      contextMaxChars: 4000,
     }
     const SETTINGS_KEYS = Object.keys(SETTINGS_DEFAULTS)
     const TEXT_FIELDS = new Set([
@@ -996,7 +1058,17 @@ window.__ModuleLoader__.load({
           h('select', {
             value: fields.outputLanguage, disabled, onChange: update('outputLanguage'),
             style: { ...inputStyle, cursor: disabled ? 'not-allowed' : 'pointer' },
-          }, LANGUAGES.map(language => h('option', { key: language, value: language }, t(`lang.${language}`))))))
+          }, LANGUAGES.map(language => h('option', { key: language, value: language }, t(`lang.${language}`))))),
+        h(SettingsRow, { label: t('settings.contextTurns'), hint: t('settings.contextTurnsHint') },
+          h('input', {
+            type: 'number', min: 0, max: 10, step: 1, value: fields.contextTurns, disabled,
+            onChange: update('contextTurns'), style: inputStyle,
+          })),
+        h(SettingsRow, { label: t('settings.contextChars'), hint: t('settings.contextCharsHint') },
+          h('input', {
+            type: 'number', min: 0, max: 8000, step: 500, value: fields.contextMaxChars, disabled,
+            onChange: update('contextMaxChars'), style: inputStyle,
+          })))
 
       const extra = h('div', { style: { marginTop: 14 } },
         h('div', { style: { color: COLORS.primary, fontSize: 13 } }, t('settings.extra')),

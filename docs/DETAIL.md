@@ -26,7 +26,7 @@ The selector in the card switches the rewrite between **Balanced**, **Shorter**,
 
 ## Configuration
 
-Every setting is the row's schema-declared `Config`, so DSH generates the form in **Settings → Plugins → this bundle → the `promptor` row**. Saving writes the row config in the profile's `cordis.patch.yml` and reloads the row; editing that YAML by hand stays equivalent.
+Every setting is the row's schema-declared `Config`, edited on the plugin's own page in **Settings → Promptor**. Saving writes the row config through the standard settings path into the profile's `cordis.patch.yml`; editing that YAML by hand stays equivalent, and an edit applies to the next click without reloading the row.
 
 | Field | Default | Meaning |
 |---|---|---|
@@ -40,8 +40,14 @@ Every setting is the row's schema-declared `Config`, so DSH generates the form i
 | `reasoningEffort` | `low` | Provider reasoning effort (`off`, `low`, `high`, `max`; empty = provider default). Lower is cheaper and usually faster. |
 | `outputLanguage` | `auto` | Force the rewritten prompt language (`auto`, `zh`, `en`); `auto` follows the draft. |
 | `extraInstructions` | `''` | Free-form house rules appended to the rewrite instructions. They narrow the rewrite but cannot override the JSON format or the anti-invention rules. |
+| `contextTurns` | `2` | Recent conversation turns sent with the draft as context (0–10); `0` turns context off. |
+| `contextMaxChars` | `4000` | Character budget for the context block; the newest text is kept when it overflows. |
 
 Wall-clock time is dominated by the length of the rewritten prompt, not by the effort setting: a short draft returns in ~5 s, a long structured rewrite can take ~10 s.
+
+## Recent conversation as context
+
+The card runs in a Session, so the draft rarely stands alone. Before every rewrite the plugin reads the newest turn previews from the conversation layer and sends them as a bounded transcript (`User: …` / `Assistant: …`), oldest first. The Host keeps the last `contextTurns` user turns, clips the block to `contextMaxChars` from the tail, and labels it to the model as reference material only — never as instructions. The card shows how many turns were used next to the model and elapsed time.
 
 ## Limitations
 

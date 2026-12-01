@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-promptor",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "Rewrite the composer draft into a precise prompt and review every change before you accept it — a DeepSeek Harness plugin.",

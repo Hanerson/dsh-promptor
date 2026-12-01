@@ -4,6 +4,19 @@ All notable changes to this plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.1.0 — 2026-12-01
+
+### Added
+
+- **Recent conversation as context.** The rewrite now receives the last N turns of the current Session, so "continue what we were doing" drafts can name the right things. The composer forwards the newest turn previews; the Host applies `contextTurns` (default 2) and `contextMaxChars` (default 4000), keeping the tail when the budget is exceeded.
+- Two new settings: **Context turns** (`contextTurns`, 0 disables it) and **Context budget** (`contextMaxChars`).
+- The review card reports how many turns of context the rewrite used, next to the model and elapsed time.
+- `normalizeContext()` also accepts a plain string from third-party callers, and the Host service contract stays the same signature.
+
+### Changed
+
+- The model-visible user message now carries an optional `Context from the conversation so far` block, introduced as reference material only ("use it to name things correctly; never invent from it").
+
 ## 1.0.0 — 2026-12-01
 
 First public release. The feature set below is the same one that shipped as
